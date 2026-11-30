@@ -720,23 +720,39 @@ function startListening() {
   }
   recognizer = rec;
   rec.lang = course.voice;
-  rec.interimResults = false;
+  // iOS Safari often never sends a "final" result when interim results are off,
+  // so it looks like nothing was heard. Listen with interim results on, keep the
+  // latest guesses, and grade them when the phone stops listening.
+  rec.interimResults = true;
   rec.continuous = false;
   rec.maxAlternatives = 5;
   const forIndex = session.index;
   let heardSomething = false;
+  let latest = [];
   session.speak = { ...session.speak, status: "listening", message: "" };
   render();
-  rec.onresult = (event) => {
+  const gradeLatest = () => {
+    if (heardSomething || !latest.length) return false;
     heardSomething = true;
+    handleHeard(latest, forIndex, rec);
+    return true;
+  };
+  rec.onresult = (event) => {
     const alternatives = [];
+    let isFinal = false;
     for (const result of event.results) {
-      for (let i = 0; i < result.length; i += 1) alternatives.push(result[i].transcript);
+      if (result.isFinal) isFinal = true;
+      for (let i = 0; i < result.length; i += 1) {
+        const text = String(result[i].transcript || "").trim();
+        if (text) alternatives.push(text);
+      }
     }
-    handleHeard(alternatives, forIndex, rec);
+    if (alternatives.length) latest = alternatives;
+    if (isFinal) gradeLatest();
   };
   rec.onerror = (event) => {
     if (recognizer !== rec || !session || session.index !== forIndex) return;
+    if (gradeLatest()) return;
     recognizer = null;
     if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
       turnOffSpeaking("The microphone isn't available, so speaking questions are off for an hour.");
@@ -749,6 +765,7 @@ function startListening() {
   };
   rec.onend = () => {
     if (recognizer !== rec || !session || session.index !== forIndex) return;
+    if (gradeLatest()) return;
     recognizer = null;
     if (!heardSomething && session.speak.status === "listening") {
       session.speak.status = "idle";
