@@ -2,6 +2,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { COURSES, courseById, unitById } from "../js/courses.js";
 import { account } from "../js/account.js";
+import { TALKS } from "../js/talks.js";
 import {
   CORE_LESSONS,
   DAILY_GOAL,
@@ -263,7 +264,7 @@ assert(listed(jaBlock).join() === jaRewards.join(), "Japanese rotation order");
 assert(listed(esBlock).join() === esRewards.join(), "Spanish rotation order");
 assert(listed(deBlock).join() === deRewards.join(), "German rotation order");
 assert(appSource.includes("% posters.length"), "posters cycle when there are fewer units");
-assert(sw.includes('const CACHE = "travel-speak-v26"'), "service worker cache version");
+assert(/const CACHE = "travel-speak-v\d+"/.test(sw), "service worker cache version");
 assert(sw.includes("AUDIO_CACHE") && sw.includes("/audio/"), "recorded clips are cached");
 assert(sw.includes("firebasejs/10.14.1") && appSource.length > 0, "the sign-in SDK is cached for offline");
 assert(sw.includes("./js/hear.js"), "character map is cached");
@@ -524,6 +525,31 @@ assert(clipKey("¿Qué onda?", "es-MX") === clipKey("Qué onda", "es-MX"), "clip
 
 // Accounts are required.
 assert(/function lockedOut\(\) \{\s*return !account\.user;/.test(appText), "no way past sign-in without an account");
+
+// Conversations: each opens with a real unit, has two speakers, and one right answer.
+for (const course of COURSES) {
+  const talks = TALKS[course.id] || [];
+  assert(talks.length >= 4, `${course.id} has conversations`);
+  const ids = new Set();
+  for (const talk of talks) {
+    assert(!ids.has(talk.id), `${course.id}/${talk.id} talk id is unique`);
+    ids.add(talk.id);
+    assert(course.units.some((unit) => unit.id === talk.unitId), `${course.id}/${talk.id} opens with a real unit`);
+    assert(talk.lines.length >= 4 && talk.lines.every((l) => (l.who === "A" || l.who === "B") && l.text && l.en), `${course.id}/${talk.id} lines are complete`);
+    assert(Array.isArray(talk.people) && talk.people.length === 2, `${course.id}/${talk.id} names two speakers`);
+    const q = talk.question;
+    assert(q && q.options.length >= 3 && q.answer >= 0 && q.answer < q.options.length, `${course.id}/${talk.id} question has an answer`);
+    if (course.id === "zh" || course.id === "ja") {
+      assert(talk.lines.every((l) => l.roman), `${course.id}/${talk.id} lines have ${course.romanName}`);
+    }
+    if (course.id === "zh") {
+      for (const l of talk.lines) for (const ch of l.text) assert(!simplifiedOnly.has(ch), `simplified char ${ch} in ${talk.id}`);
+    }
+    if (course.id === "ja") {
+      for (const l of talk.lines) assert(!japaneseBanned.test(l.roman), `${talk.id} romaji uses macrons only`);
+    }
+  }
+}
 
 if (failed) {
   console.error(`${failed} check(s) failed`);

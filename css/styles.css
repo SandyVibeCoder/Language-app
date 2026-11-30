@@ -594,3 +594,24 @@ button.say.feedback-line::after {
 .settings h2 { font-size: 18px; margin: 0 0 8px; }
 .setting { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; margin-bottom: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font-size: 17px; }
 .setting strong { color: var(--accent); }
+
+/* Conversations */
+.talk-list, .talk-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.talk-card { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 14px 16px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); text-align: left; box-shadow: var(--shadow); }
+.talk-card:disabled { opacity: 0.55; box-shadow: none; }
+.talk-card.done { border-color: var(--good); }
+.talk-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--accent); font-size: 14px; }
+.talk-card.done .talk-mark { background: var(--good-bg); color: var(--good); }
+.talk-copy { display: flex; flex-direction: column; gap: 2px; }
+.talk-copy strong { font-size: 17px; }
+.talk-copy span { font-size: 15px; color: var(--muted); }
+.talk .options { margin-bottom: 8px; }
+.talk-lines { margin-top: 10px; }
+.talk-line { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 88%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); text-align: left; }
+.talk-line.who-b { margin-left: auto; background: var(--soft); }
+.talk-line.is-now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.talk-line .who { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.talk-roman { font-size: 17px; font-weight: 600; }
+.talk-line .script { font-size: 16px; }
+.talk-en { font-size: 14px; color: var(--muted); }
+.secondary.is-on { border-color: var(--accent); background: var(--soft); }

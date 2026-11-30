@@ -1,4 +1,5 @@
 import { COURSES, courseById, unitById } from "./courses.js";
+import { talkById, talksFor } from "./talks.js";
 import {
   DAILY_GOAL,
   JUMP_HEARTS,
@@ -32,6 +33,7 @@ import {
   speechForTone,
   toneContour,
   tonesFromPinyin,
+  unitUnlocked,
   visibleStreak,
 } from "./engine.js";
 import {
@@ -397,7 +399,7 @@ function speakWithPhone(text, lang, onstart, tune) {
       resolve(token === voiceToken ? ok : false);
     };
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = pickVoice(lang);
+    const voice = tune?.voice || pickVoice(lang);
     if (voice) utterance.voice = voice;
     utterance.lang = lang;
     const zh = String(lang).toLowerCase().startsWith("zh");
@@ -1164,6 +1166,7 @@ function onClick(event) {
     return;
   }
   if (action === "retry") return retryLesson();
+  if (action === "talks" || action.startsWith("talk-")) return talkAction(action, el);
   if (["account", "sign-in", "create-account", "toggle-mode", "sign-out"].includes(action)) {
     event.preventDefault();
     accountAction(action);
@@ -1444,6 +1447,312 @@ function startConfetti(canvas, kind) {
   requestAnimationFrame(tick);
 }
 
+// ---------- Conversations: listening practice ----------
+const TALK_XP = 10;
+let talk = null;
+
+function talkKey(courseId, talkId) {
+  return `${courseId}:talk:${talkId}`;
+}
+
+function talkDone(courseId, talkId) {
+  return Boolean(state.done?.[talkKey(courseId, talkId)]);
+}
+
+function talkUnitIndex(course, item) {
+  return course.units.findIndex((unit) => unit.id === item.unitId);
+}
+
+function talkOpen(course, item) {
+  const index = talkUnitIndex(course, item);
+  return index < 0 || unitUnlocked(state, course, index);
+}
+
+function freshTalk(item) {
+  const order = item.question.options.map((_, index) => index);
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { id: item.id, line: -1, playing: false, token: 0, slow: false, picked: null, checked: false, ok: false, showText: false, awarded: 0, order };
+}
+
+function goTalks(courseId) {
+  stopSpeech();
+  session = null;
+  talk = null;
+  view = { name: "talks", courseId };
+  writeHistory("push");
+  resetScroll = true;
+  render();
+}
+
+function goTalk(courseId, talkId) {
+  const item = talkById(courseId, talkId);
+  if (!item) return;
+  stopSpeech();
+  session = null;
+  talk = freshTalk(item);
+  view = { name: "talk", courseId, lessonId: talkId };
+  writeHistory("push");
+  resetScroll = true;
+  render();
+}
+
+// Two different phone voices when the phone has them, plus a pitch change, so the speakers sound apart.
+function talkVoices(lang) {
+  const synth = window.speechSynthesis;
+  const voices = synth ? synth.getVoices() : [];
+  const norm = (value) => String(value || "").toLowerCase().replace(/_/g, "-");
+  const ranked = voices
+    .map((voice) => ({ voice, score: voiceScore(lang, norm(voice.lang)) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score);
+  const first = ranked[0]?.voice || null;
+  const second = ranked.find((item) => item.voice !== first && item.score === ranked[0].score)?.voice || first;
+  return { A: first, B: second };
+}
+
+function wait(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function playTalk(course, item, from = 0, only = false) {
+  const token = ++voiceToken;
+  stopTones();
+  stopClip();
+  try {
+    window.speechSynthesis?.cancel();
+  } catch (err) {
+    /* The words are still on screen. */
+  }
+  talk.playing = true;
+  talk.token = token;
+  const voices = talkVoices(course.voice);
+  const zh = String(course.voice).toLowerCase().startsWith("zh");
+  const last = only ? from : item.lines.length - 1;
+  let anyOk = false;
+  for (let i = from; i <= last; i += 1) {
+    if (token !== voiceToken || !talk || talk.id !== item.id) return;
+    talk.line = i;
+    render();
+    const entry = item.lines[i];
+    const tune = {
+      voice: voices[entry.who],
+      pitch: entry.who === "B" ? 1.15 : 1,
+      rate: talk.slow ? 0.6 : zh ? 0.85 : 0.95,
+    };
+    const ok = await speak(entry.text, course.voice, null, tune);
+    anyOk = anyOk || ok;
+    if (token !== voiceToken) return;
+    await wait(only ? 0 : 350);
+  }
+  if (token !== voiceToken || !talk || talk.id !== item.id) return;
+  talk.playing = false;
+  talk.line = -1;
+  if (!anyOk) talk.noVoice = true;
+  render();
+}
+
+function stopTalk() {
+  voiceToken += 1;
+  stopClip();
+  try {
+    window.speechSynthesis?.cancel();
+  } catch (err) {
+    /* Already quiet. */
+  }
+  if (talk) {
+    talk.playing = false;
+    talk.line = -1;
+  }
+}
+
+function talkAction(action, el) {
+  const course = currentCourse();
+  if (!course) return;
+  if (action === "talks") return goTalks(course.id);
+  if (action === "talk-open") return goTalk(course.id, el.dataset.talk);
+  const item = talkById(course.id, view.lessonId);
+  if (!item || !talk) return;
+  if (action === "talk-play") {
+    if (talk.playing) {
+      stopTalk();
+      render();
+      return;
+    }
+    playTalk(course, item, 0);
+    return;
+  }
+  if (action === "talk-line") {
+    playTalk(course, item, Number(el.dataset.line), true);
+    return;
+  }
+  if (action === "talk-slow") {
+    talk.slow = !talk.slow;
+    render();
+    return;
+  }
+  if (action === "talk-text") {
+    talk.showText = !talk.showText;
+    render();
+    return;
+  }
+  if (action === "talk-pick") {
+    if (talk.checked) return;
+    talk.picked = Number(el.dataset.option);
+    render();
+    return;
+  }
+  if (action === "talk-check") {
+    if (talk.checked || talk.picked === null) return;
+    talk.checked = true;
+    talk.ok = talk.picked === item.question.answer;
+    if (talk.ok) {
+      const result = completeLesson(state, {
+        courseId: course.id,
+        unitId: "talk",
+        lessonId: item.id,
+        xp: TALK_XP,
+        today: dayKey(),
+        mark: true,
+      });
+      save(result.state);
+      talk.awarded = result.awarded;
+      sfx("right");
+    } else {
+      sfx("wrong");
+    }
+    talk.showText = true;
+    render();
+    return;
+  }
+  if (action === "talk-retry") {
+    talk.checked = false;
+    talk.picked = null;
+    render();
+    return;
+  }
+  if (action === "talk-next") {
+    const list = talksFor(course.id);
+    const start = list.findIndex((entry) => entry.id === item.id);
+    const next = list.slice(start + 1).find((entry) => talkOpen(course, entry) && !talkDone(course.id, entry.id));
+    if (next) goTalk(course.id, next.id);
+    else goBack();
+  }
+}
+
+function talksCard(course) {
+  const list = talksFor(course.id);
+  if (!list.length) return "";
+  const done = list.filter((item) => talkDone(course.id, item.id)).length;
+  return `
+    <button type="button" class="review-card talk-entry" data-action="talks">
+      <strong>Conversations</strong>
+      <span>${done} of ${list.length} heard. Short real dialogues to train your ear.</span>
+    </button>`;
+}
+
+function renderTalks(course) {
+  const rows = talksFor(course.id)
+    .map((item) => {
+      const open = talkOpen(course, item);
+      const done = talkDone(course.id, item.id);
+      const unitIndex = talkUnitIndex(course, item);
+      const unit = course.units[unitIndex];
+      const sub = open ? item.scene : `Opens at Unit ${unitIndex + 1}: ${unit?.title || ""}`;
+      return `
+        <li>
+          <button type="button" class="talk-card ${done ? "done" : ""}" data-action="talk-open" data-talk="${esc(item.id)}" ${open ? "" : "disabled"}>
+            <span class="talk-mark" aria-hidden="true">${done ? "✓" : open ? "▶" : "🔒"}</span>
+            <span class="talk-copy"><strong>${esc(item.title)}</strong><span>${esc(sub)}</span></span>
+          </button>
+        </li>`;
+    })
+    .join("");
+  return `
+    ${topbar("Conversations")}
+    <main class="main">
+      ${banner()}
+      <p class="lede tight">Everyday ${esc(course.name)} the way people actually say it. Listen first, answer one question, then read along.</p>
+      <ol class="talk-list">${rows}</ol>
+    </main>`;
+}
+
+function renderTalk(course) {
+  const item = talkById(course.id, view.lessonId);
+  if (!item) return renderTalks(course);
+  if (!talk || talk.id !== item.id) talk = freshTalk(item);
+  if (talk.playing && talk.token !== voiceToken) {
+    talk.playing = false;
+    talk.line = -1;
+  }
+  const noSynth = !window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function";
+  const native = scriptLang(course) !== "en";
+  const q = item.question;
+  const options = talk.order
+    .map((index) => {
+      let cls = "option";
+      if (!talk.checked) cls += index === talk.picked ? " is-on" : "";
+      else if (index === q.answer && talk.ok) cls += " is-right";
+      else if (index === talk.picked) cls += " is-wrong";
+      else cls += " is-dim";
+      return `<button type="button" class="${cls}" data-action="talk-pick" data-option="${index}">${esc(q.options[index])}</button>`;
+    })
+    .join("");
+  const lines = item.lines
+    .map((entry, index) => {
+      const who = item.people?.[entry.who === "A" ? 0 : 1] || entry.who;
+      const words = native
+        ? `<span class="talk-roman">${esc(entry.roman || "")}</span><span class="script" lang="${esc(scriptLang(course))}">${esc(entry.text)}</span>`
+        : `<span class="talk-roman">${esc(entry.text)}</span>`;
+      return `
+        <li>
+          <button type="button" class="talk-line who-${entry.who === "A" ? "a" : "b"} ${talk.line === index ? "is-now" : ""}" data-action="talk-line" data-line="${index}">
+            <span class="who">${esc(who)}</span>
+            ${words}
+            <span class="talk-en">${esc(entry.en)}</span>
+          </button>
+        </li>`;
+    })
+    .join("");
+  const status = noSynth || talk.noVoice
+    ? "No voice on this phone. Read along instead."
+    : talk.playing
+      ? `Line ${talk.line + 1} of ${item.lines.length}`
+      : "";
+  const showText = talk.showText || noSynth;
+  let dock = "";
+  let dockClass = "";
+  if (!talk.checked) {
+    dock = `<button type="button" class="primary" data-action="talk-check" ${talk.picked === null ? "disabled" : ""}>Check</button>`;
+  } else if (talk.ok) {
+    dockClass = "is-ok";
+    const xp = talk.awarded ? ` +${talk.awarded} XP` : "";
+    dock = `<div class="feedback ok"><strong>Nice.${esc(xp)}</strong><p>Tap any line to hear it again.</p></div>
+      <button type="button" class="primary" data-action="talk-next">Next conversation</button>`;
+  } else {
+    dockClass = "is-bad";
+    dock = `<div class="feedback bad"><strong>Not quite.</strong><p>Read along, listen once more, then try again.</p></div>
+      <button type="button" class="primary" data-action="talk-retry">Try again</button>`;
+  }
+  return `
+    ${topbar(item.title)}
+    <main class="main lesson talk">
+      <p class="lede tight">${esc(item.scene)}</p>
+      <div class="listen-row">
+        <button type="button" class="play" data-action="talk-play" ${noSynth ? "disabled" : ""}>${talk.playing ? "Stop" : "Play conversation"}</button>
+        <button type="button" class="secondary slim ${talk.slow ? "is-on" : ""}" data-action="talk-slow" aria-pressed="${talk.slow}">Slow${talk.slow ? " ✓" : ""}</button>
+      </div>
+      <p class="hint">${esc(status)}</p>
+      <p class="prompt-label">${esc(q.prompt)}</p>
+      <div class="options">${options}</div>
+      <button type="button" class="text" data-action="talk-text">${showText ? "Hide the words" : "Show the words"}</button>
+      ${showText ? `<ol class="talk-lines">${lines}</ol>` : ""}
+    </main>
+    <footer class="dock ${dockClass}">${dock}</footer>`;
+}
+
 function render() {
   const previous = root().querySelector(".main");
   const keepMain = resetScroll ? 0 : previous?.scrollTop || 0;
@@ -1458,6 +1767,8 @@ function render() {
   else if (lockedOut() || view.name === "account") html = renderAccount();
   else if (view.name === "home") html = renderHome();
   else if (view.name === "course" || view.name === "unit") html = renderCourse(course);
+  else if (view.name === "talks") html = renderTalks(course);
+  else if (view.name === "talk") html = renderTalk(course);
   else html = renderLesson(course);
   app.innerHTML = html;
   const burst = app.querySelector(".confetti");
@@ -1472,6 +1783,8 @@ function render() {
         ? "Account"
       : view.name === "lesson"
         ? session?.built?.title || "Lesson"
+      : view.name === "talk"
+        ? talkById(view.courseId, view.lessonId)?.title || "Conversation"
         : course?.name || "Travel Speak";
   document.title = title === "Travel Speak" ? title : `${title} · Travel Speak`;
   const next = app.querySelector(".main");
@@ -1722,6 +2035,7 @@ function renderCourse(course) {
       ${banner()}
       <p class="lede tight">${esc(course.blurb)}</p>
       ${review}
+      ${talksCard(course)}
       <ol class="winding">${rows}</ol>
     </main>`;
 }

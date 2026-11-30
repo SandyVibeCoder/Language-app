@@ -1,4 +1,4 @@
-const CACHE = "travel-speak-v27";
+const CACHE = "travel-speak-v28";
 // Recorded clips keep their own cache across app updates, so they download once.
 const AUDIO_CACHE = "travel-speak-audio";
 // The account screen needs the Firebase SDK. Keeping a copy lets a signed-in phone open offline.
@@ -13,6 +13,7 @@ const ASSETS = [
   "./js/engine.js",
   "./js/courses.js",
   "./js/hear.js",
+  "./js/talks.js",
   "./js/account.js",
   "./js/firebase-config.js",
   "./manifest.webmanifest",
