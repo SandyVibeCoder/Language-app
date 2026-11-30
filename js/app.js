@@ -2256,10 +2256,15 @@ function renderTiles(course, step) {
       return `<button type="button" class="tile say" data-action="tile" data-key="${index}" data-text="${esc(word)}" data-say="${esc(say)}" ${used ? "disabled" : ""}>${esc(word)}</button>`;
     })
     .join("");
+  const need = step.answer.length;
+  const placed = session.tiles.length;
+  const slots = Array.from({ length: Math.max(0, need - placed) }, () => `<span class="tile-slot" aria-hidden="true"></span>`).join("");
+  const count = `${need} ${need === 1 ? "word" : "words"}`;
   return `
-    <p class="prompt-label">${esc(step.promptLabel)}</p>
+    <p class="prompt-label">${esc(step.promptLabel)} · <strong class="tile-need">${count}</strong></p>
     <p class="prompt">${esc(step.prompt)}</p>
-    <div class="tile-answer">${chosen || `<span class="hint">Tap the words below, in order.</span>`}</div>
+    <div class="tile-answer" aria-label="${placed} of ${count} placed">${chosen}${slots}</div>
+    <p class="hint tile-count">${placed} of ${count}</p>
     <div class="tile-bank">${bank}</div>
     ${phrase && session.feedback ? scriptLine(course, phrase, speakText(phrase)) : ""}`;
 }

@@ -615,3 +615,6 @@ button.say.feedback-line::after {
 .talk-line .script { font-size: 16px; }
 .talk-en { font-size: 14px; color: var(--muted); }
 .secondary.is-on { border-color: var(--accent); background: var(--soft); }
+.tile-slot { min-width: 56px; min-height: 48px; border: 2px dashed var(--line); border-radius: 14px; background: transparent; }
+.tile-need { color: var(--accent); }
+.tile-count { margin: -4px 0 10px; }
