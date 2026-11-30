@@ -2381,7 +2381,9 @@ function renderDone(course) {
   const burst = motionOk()
     ? `<canvas class="confetti" data-kind="${result.goalJustMet || mode === "jump" ? "goal" : "lesson"}" aria-hidden="true"></canvas>`
     : "";
-  const reward = unitJustDone ? rewardFor(course, node.unitIndex) : null;
+  // Every path lesson shows a photo. They rotate in order down the path, so each lesson keeps its own photo.
+  const lessonNumber = nodes.slice(0, index + 1).filter((item) => item.kind !== "sounds").length - 1;
+  const reward = mode === "node" && node && node.kind !== "sounds" ? rewardFor(course, lessonNumber) : null;
   const poster = reward
     ? `<figure class="reward"><img src="${esc(reward.src)}" alt="${esc(reward.alt)}" width="720" height="960"></figure>`
     : "";
