@@ -27,6 +27,8 @@ import {
   mergeStates,
   nodeUnlocked,
   normalizeState,
+  pathRewardIndex,
+  pickRewardIndex,
   phraseById,
   recordMiss,
   speakText,
@@ -1112,8 +1114,13 @@ function finishLesson() {
   let next = result.state;
   const node = session.mode === "node" ? currentNode() : null;
   if (node?.phraseIds?.length) next = seedPhrases(next, session.courseId, node.phraseIds, today);
-  save(next);
   const { state: _saved, ...kept } = result;
+  if (course) {
+    const reward = takeReward(next, course, fixedRewardIndex(course));
+    next = reward.state;
+    kept.rewardIndex = reward.index;
+  }
+  save(next);
   kept.summary = {
     mode: session.mode,
     jumpIndex: session.jumpIndex,
@@ -1617,8 +1624,12 @@ function talkAction(action, el) {
         today: dayKey(),
         mark: true,
       });
-      save(result.state);
+      const reward = takeReward(result.state, course, null);
+      save(reward.state);
       talk.awarded = result.awarded;
+      talk.rewardIndex = reward.index;
+      talk.rewardScrolled = false;
+      resetScroll = true;
       sfx("right");
     } else {
       sfx("wrong");
@@ -1729,7 +1740,8 @@ function renderTalk(course) {
   } else if (talk.ok) {
     dockClass = "is-ok";
     const xp = talk.awarded ? ` +${talk.awarded} XP` : "";
-    dock = `<div class="feedback ok"><strong>Nice.${esc(xp)}</strong><p>Tap any line to hear it again.</p></div>
+    const poster = Number.isInteger(talk.rewardIndex) ? rewardMarkup(rewardFor(course, talk.rewardIndex)) : "";
+    dock = `${poster}<div class="feedback ok"><strong>Nice.${esc(xp)}</strong><p>Tap any line to hear it again.</p></div>
       <button type="button" class="primary" data-action="talk-next">Next conversation</button>`;
   } else {
     dockClass = "is-bad";
@@ -1792,6 +1804,10 @@ function render() {
   if (shouldReset) window.scrollTo(0, 0);
   else if (window.scrollY !== keepWin) window.scrollTo(0, keepWin);
   if (shouldReset) app.querySelector(".path-node.current")?.scrollIntoView({ block: "center" });
+  if (talk?.rewardScrolled === false) {
+    talk.rewardScrolled = true;
+    app.querySelector(".dock")?.scrollIntoView({ block: "end" });
+  }
   const step = currentStep();
   if (session?.phase === "run" && step?.type === "listen" && session.autoFor !== session.index) {
     session.autoFor = session.index;
@@ -2386,12 +2402,13 @@ function renderDone(course) {
   const burst = motionOk()
     ? `<canvas class="confetti" data-kind="${result.goalJustMet || mode === "jump" ? "goal" : "lesson"}" aria-hidden="true"></canvas>`
     : "";
-  // Every path lesson shows a photo. They rotate in order down the path, so each lesson keeps its own photo.
-  const lessonNumber = nodes.slice(0, index + 1).filter((item) => item.kind !== "sounds").length - 1;
-  const reward = mode === "node" && node && node.kind !== "sounds" ? rewardFor(course, lessonNumber) : null;
-  const poster = reward
-    ? `<figure class="reward"><img src="${esc(reward.src)}" alt="${esc(reward.alt)}" width="720" height="960"></figure>`
-    : "";
+  // Every finished lesson shows a photo. Path lessons keep the poster for their place on the path.
+  const reward = Number.isInteger(result.rewardIndex)
+    ? rewardFor(course, result.rewardIndex)
+    : mode === "node" && node && node.kind !== "sounds"
+      ? rewardFor(course, nodes.slice(0, index + 1).filter((item) => item.kind !== "sounds").length - 1)
+      : null;
+  const poster = rewardMarkup(reward);
   return `
     ${lessonBar("Done")}
     ${burst}
@@ -2579,10 +2596,52 @@ const DE_REWARDS = [
   },
 ];
 
-function rewardFor(course, unitIndex) {
+function rewardPosters(course) {
   const sets = { zh: ZH_REWARDS, ja: JA_REWARDS, es: ES_REWARDS, de: DE_REWARDS };
-  const posters = sets[course.id] || ZH_REWARDS;
+  return sets[course.id] || ZH_REWARDS;
+}
+
+function rewardFor(course, unitIndex) {
+  const posters = rewardPosters(course);
   return posters[Math.max(0, unitIndex) % posters.length];
+}
+
+function rewardMarkup(reward) {
+  if (!reward) return "";
+  return `<figure class="reward"><img src="${esc(reward.src)}" alt="${esc(reward.alt)}" width="720" height="960"></figure>`;
+}
+
+function fixedRewardIndex(course) {
+  if (session?.mode !== "node") return null;
+  const nodes = coursePath(course);
+  const at = nodes.findIndex((node) => node.id === session.lessonId);
+  if (at < 0) return null;
+  return pathRewardIndex(nodes, at, rewardPosters(course).length);
+}
+
+function nextPathRewardIndex(course, progress) {
+  const nodes = coursePath(course);
+  const length = rewardPosters(course).length;
+  const at = nodes.findIndex((node) => node.kind !== "sounds" && !isNodeDone(progress, course, node));
+  if (at < 0) return null;
+  return pathRewardIndex(nodes, at, length);
+}
+
+function takeReward(progress, course, fixed) {
+  const seen = progress.rewardSeen?.[course.id];
+  const index = pickRewardIndex({
+    length: rewardPosters(course).length,
+    fixed,
+    seen: Number.isInteger(seen) ? seen : null,
+    reserved: Number.isInteger(fixed) ? null : nextPathRewardIndex(course, progress),
+  });
+  return {
+    index,
+    state: {
+      ...progress,
+      rewardSeen: { ...(progress.rewardSeen || {}), [course.id]: index },
+    },
+  };
 }
 
 function backSvg() {

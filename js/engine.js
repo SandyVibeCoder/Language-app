@@ -65,6 +65,7 @@ export function blankState() {
     srs: {},
     heartsLost: [],
     installHintDismissed: false,
+    rewardSeen: {},
   };
 }
 
@@ -97,7 +98,19 @@ export function normalizeState(raw) {
     srs: cleanSrs(raw.srs),
     heartsLost: Array.isArray(raw.heartsLost) ? raw.heartsLost.filter((t) => Number.isFinite(t)) : [],
     installHintDismissed: Boolean(raw.installHintDismissed),
+    rewardSeen: cleanRewardSeen(raw.rewardSeen),
   };
+}
+
+function cleanRewardSeen(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!/^[a-z0-9]{1,8}$/.test(key)) continue;
+    if (!Number.isInteger(value) || value < 0 || value > 100000) continue;
+    out[key] = value;
+  }
+  return out;
 }
 
 // Combines progress from this phone with progress saved to an account.
@@ -131,7 +144,14 @@ export function mergeStates(localRaw, remoteRaw) {
     srs,
     heartsLost: [...new Set([...a.heartsLost, ...b.heartsLost])].sort((x, y) => x - y).slice(-20),
     installHintDismissed: a.installHintDismissed || b.installHintDismissed,
+    rewardSeen: mergeRewardSeen(a.rewardSeen, b.rewardSeen),
   };
+}
+
+function mergeRewardSeen(a, b) {
+  const out = { ...(b || {}) };
+  for (const [key, value] of Object.entries(a || {})) out[key] = Math.max(value || 0, out[key] || 0);
+  return out;
 }
 
 export function lessonKey(courseId, unitId, lessonId) {
@@ -181,7 +201,42 @@ function clone(state) {
     misses: { ...state.misses },
     srs: { ...(state.srs || {}) },
     heartsLost: [...(state.heartsLost || [])],
+    rewardSeen: { ...(state.rewardSeen || {}) },
   };
+}
+
+// Path lessons keep one poster each, in order. The sounds lesson sits between
+// two of them, so it takes the slot after the next lesson and leaves both neighbors theirs.
+export function pathRewardIndex(nodes, nodeIndex, length) {
+  const node = nodes[nodeIndex];
+  const n = length | 0;
+  if (!node || n <= 0) return 0;
+  const count = (list) => list.filter((item) => item.kind !== "sounds").length;
+  if (node.kind === "sounds") return (count(nodes.slice(0, nodeIndex)) + 1) % n;
+  return count(nodes.slice(0, nodeIndex + 1)) - 1;
+}
+
+// A path lesson passes its own index as fixed. Refresh, jump, and conversation
+// completions walk forward, skipping the poster just shown and, when another
+// is free, the next path lesson's poster.
+export function pickRewardIndex({ length, fixed = null, seen = null, reserved = null }) {
+  const n = length | 0;
+  if (n <= 0) return 0;
+  const norm = (value) => ((value % n) + n) % n;
+  if (Number.isInteger(fixed)) return norm(fixed);
+  const avoid = new Set();
+  if (Number.isInteger(seen)) avoid.add(norm(seen));
+  if (Number.isInteger(reserved) && avoid.size < n - 1) avoid.add(norm(reserved));
+  let index = Number.isInteger(seen)
+    ? (norm(seen) + 1) % n
+    : Number.isInteger(reserved)
+      ? (norm(reserved) + 1) % n
+      : 0;
+  for (let step = 0; step < n; step += 1) {
+    if (!avoid.has(index)) return index;
+    index = (index + 1) % n;
+  }
+  return index;
 }
 
 export function recordMiss(state, courseId, phraseId) {

@@ -35,6 +35,8 @@ import {
   mergeStates,
   missCountForUnit,
   normalizeState,
+  pathRewardIndex,
+  pickRewardIndex,
   recordMiss,
   scriptParts,
   speakText,
@@ -264,6 +266,35 @@ assert(listed(jaBlock).join() === jaRewards.join(), "Japanese rotation order");
 assert(listed(esBlock).join() === esRewards.join(), "Spanish rotation order");
 assert(listed(deBlock).join() === deRewards.join(), "German rotation order");
 assert(appSource.includes("% posters.length"), "posters cycle when there are fewer units");
+assert(appSource.includes("takeReward(next, course, fixedRewardIndex(course))"), "a finished path, refresh, jump, or sounds lesson picks a poster");
+assert(appSource.includes("takeReward(result.state, course, null)"), "a finished conversation picks a poster");
+assert(appSource.includes('class="reward"'), "the poster is the same figure on every completion");
+{
+  const course = courseById("zh");
+  const nodes = coursePath(course);
+  const length = 12;
+  nodes.forEach((node, index) => {
+    if (node.kind === "sounds") return;
+    const expected = nodes.slice(0, index + 1).filter((item) => item.kind !== "sounds").length - 1;
+    assert(pathRewardIndex(nodes, index, length) === expected, `${node.id} keeps its path poster`);
+  });
+  const soundsAt = nodes.findIndex((node) => node.kind === "sounds");
+  const soundsIndex = pathRewardIndex(nodes, soundsAt, length);
+  const previous = pathRewardIndex(nodes, soundsAt - 1, length);
+  const following = pathRewardIndex(nodes, soundsAt + 1, length);
+  assert(soundsIndex !== previous && soundsIndex !== following, "the tones lesson does not reuse a neighbor poster");
+  const afterHello = pickRewardIndex({ length, fixed: null, seen: 0, reserved: 1 });
+  assert(afterHello !== 0 && afterHello !== 1, "a refresh skips the poster just shown and the next lesson");
+  const again = pickRewardIndex({ length, fixed: null, seen: afterHello, reserved: 1 });
+  assert(again !== afterHello && again !== 0, "the next refresh moves to another poster");
+  assert(pickRewardIndex({ length, fixed: 2, seen: afterHello, reserved: 1 }) === 2, "a path lesson keeps its own poster");
+  const remembered = mergeStates(
+    { ...blankState(), rewardSeen: { zh: 2, ja: 5 } },
+    { ...blankState(), rewardSeen: { zh: 4, es: 1 } },
+  );
+  assert(remembered.rewardSeen.zh === 4 && remembered.rewardSeen.ja === 5 && remembered.rewardSeen.es === 1, "poster rotation keeps the further index");
+  assert(normalizeState({ rewardSeen: { zh: 3, nope: -1 } }).rewardSeen.zh === 3, "saved poster index reloads");
+}
 assert(/const CACHE = "travel-speak-v\d+"/.test(sw), "service worker cache version");
 assert(sw.includes("AUDIO_CACHE") && sw.includes("/audio/"), "recorded clips are cached");
 assert(sw.includes("firebasejs/10.14.1") && appSource.length > 0, "the sign-in SDK is cached for offline");

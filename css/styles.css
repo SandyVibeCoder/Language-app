@@ -494,6 +494,8 @@ button.say.feedback-line::after {
   border: 3px solid #fffaf4;
   box-shadow: 0 10px 24px rgba(70, 44, 18, 0.16);
 }
+.dock .reward { margin: 0 0 8px; }
+.dock .reward img { max-height: 28vh; }
 .celebrate { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .check.lg { width: 72px; height: 72px; color: var(--accent); }
 .done-lines { margin: 12px 0 0; padding: 0; list-style: none; font-size: 20px; }
