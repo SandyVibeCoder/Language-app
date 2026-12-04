@@ -110,6 +110,8 @@ for (const course of COURSES) {
         for (const ch of phrase.script + (phrase.speak || "")) {
           assert(!simplifiedOnly.has(ch), `simplified char ${ch} in ${phrase.id}`);
         }
+        assert(phrase.lit && phrase.lit.split(" / ").every((part) => part.trim()), `Mandarin gloss ${phrase.id}`);
+        assert(!/[\u3400-\u9fff]/.test(phrase.lit), `Mandarin gloss should be English ${phrase.id}`);
       } else if (course.id === "de") {
         assert(!/[ǎěǐǒǔāēīōū¿¡]/u.test(phrase.roman), `stray mark in de ${phrase.id}: ${phrase.roman}`);
         assert(/^[A-Za-zÄÖÜäöü ,'…-]+$/.test(phrase.script), `guide should be plain letters ${phrase.id}: ${phrase.script}`);
@@ -269,6 +271,9 @@ assert(appSource.includes("% posters.length"), "posters cycle when there are few
 assert(appSource.includes("takeReward(next, course, fixedRewardIndex(course))"), "a finished path, refresh, jump, or sounds lesson picks a poster");
 assert(appSource.includes("takeReward(result.state, course, null)"), "a finished conversation picks a poster");
 assert(appSource.includes('class="reward"'), "the poster is the same figure on every completion");
+assert(!appSource.includes("To practice") && !appSource.includes("Tap one to hear it"), "the done screen does not list phrases to practice");
+assert(appSource.includes("session.missed"), "missed phrases are still recorded for later review");
+assert(appSource.includes('class="literal"'), "a literal gloss can sit under the translation");
 {
   const course = courseById("zh");
   const nodes = coursePath(course);
@@ -574,7 +579,11 @@ for (const course of COURSES) {
       assert(talk.lines.every((l) => l.roman), `${course.id}/${talk.id} lines have ${course.romanName}`);
     }
     if (course.id === "zh") {
-      for (const l of talk.lines) for (const ch of l.text) assert(!simplifiedOnly.has(ch), `simplified char ${ch} in ${talk.id}`);
+      for (const l of talk.lines) {
+        for (const ch of l.text) assert(!simplifiedOnly.has(ch), `simplified char ${ch} in ${talk.id}`);
+        assert(l.lit && l.lit.split(" / ").every((part) => part.trim()), `${talk.id} gloss: ${l.text}`);
+        assert(!/[\u3400-\u9fff]/.test(l.lit), `${talk.id} gloss should be English`);
+      }
     }
     if (course.id === "ja") {
       for (const l of talk.lines) assert(!japaneseBanned.test(l.roman), `${talk.id} romaji uses macrons only`);

@@ -2,9 +2,10 @@
 // Each one opens when you reach its unit. Lines alternate between two speakers.
 // zh and ja lines have text (native script) and roman. es and de lines have text only.
 
-function line(who, text, en, roman) {
+function line(who, text, en, roman, lit) {
   const item = { who, text, en };
   if (roman) item.roman = roman;
+  if (lit) item.lit = lit;
   return item;
 }
 
@@ -17,12 +18,12 @@ export const TALKS = {
       scene: "You bump into someone in a busy station, then ask for directions.",
       people: ["You", "Stranger"],
       lines: [
-        line("A", "不好意思！", "Sorry!", "Bù hǎoyìsi!"),
-        line("B", "沒關係。", "No worries.", "Méi guānxì."),
-        line("A", "請問，洗手間在哪裡？", "Excuse me, where's the restroom?", "Qǐngwèn, xǐshǒujiān zài nǎlǐ?"),
-        line("B", "在那邊，左轉。", "Over there, turn left.", "Zài nàbiān, zuǒ zhuǎn."),
-        line("A", "謝謝！", "Thanks!", "Xièxie!"),
-        line("B", "不客氣。", "You're welcome.", "Bú kèqi."),
+        line("A", "不好意思！", "Sorry!", "Bù hǎoyìsi!", "not / good-feeling"),
+        line("B", "沒關係。", "No worries.", "Méi guānxì.", "not-have / connection"),
+        line("A", "請問，洗手間在哪裡？", "Excuse me, where's the restroom?", "Qǐngwèn, xǐshǒujiān zài nǎlǐ?", "please / ask / restroom / at / where"),
+        line("B", "在那邊，左轉。", "Over there, turn left.", "Zài nàbiān, zuǒ zhuǎn.", "at / that-side / left / turn"),
+        line("A", "謝謝！", "Thanks!", "Xièxie!", "thank / thank"),
+        line("B", "不客氣。", "You're welcome.", "Bú kèqi.", "not / polite"),
       ],
       question: {
         prompt: "Where is the restroom?",
@@ -37,12 +38,12 @@ export const TALKS = {
       scene: "You point at a snack and ask the stall owner the price.",
       people: ["Owner", "You"],
       lines: [
-        line("A", "要什麼？", "What'll it be?", "Yào shénme?"),
-        line("B", "我要這個。多少錢？", "I want this. How much?", "Wǒ yào zhège. Duōshǎo qián?"),
-        line("A", "一個五十。", "Fifty each.", "Yí ge wǔshí."),
-        line("B", "兩個。", "Two.", "Liǎng ge."),
-        line("A", "一百塊。要袋子嗎？", "A hundred. Want a bag?", "Yì bǎi kuài. Yào dàizi ma?"),
-        line("B", "不用，謝謝。", "No need, thanks.", "Bú yòng, xièxie."),
+        line("A", "要什麼？", "What'll it be?", "Yào shénme?", "want / what"),
+        line("B", "我要這個。多少錢？", "I want this. How much?", "Wǒ yào zhège. Duōshǎo qián?", "I / want / this / how-much / money"),
+        line("A", "一個五十。", "Fifty each.", "Yí ge wǔshí.", "one / unit / five / ten"),
+        line("B", "兩個。", "Two.", "Liǎng ge.", "two / unit"),
+        line("A", "一百塊。要袋子嗎？", "A hundred. Want a bag?", "Yì bǎi kuài. Yào dàizi ma?", "one / hundred / dollar / want / bag / question-particle"),
+        line("B", "不用，謝謝。", "No need, thanks.", "Bú yòng, xièxie.", "not / need / thank / thank"),
       ],
       question: {
         prompt: "How much did you pay in total?",
@@ -57,14 +58,14 @@ export const TALKS = {
       scene: "At a drink shop counter. Staff ask about sweetness and ice for every drink.",
       people: ["Staff", "You"],
       lines: [
-        line("A", "你好，要喝什麼？", "Hi, what would you like to drink?", "Nǐ hǎo, yào hē shénme?"),
-        line("B", "一杯珍珠奶茶。", "One bubble milk tea.", "Yì bēi zhēnzhū nǎichá."),
-        line("A", "甜度冰塊呢？", "Sweetness and ice?", "Tiándù bīngkuài ne?"),
-        line("B", "半糖少冰。", "Half sugar, light ice.", "Bàn táng shǎo bīng."),
-        line("A", "內用還是外帶？", "For here or to go?", "Nèiyòng háishì wàidài?"),
-        line("B", "外帶。", "To go.", "Wàidài."),
-        line("A", "有載具嗎？", "Do you have a carrier barcode?", "Yǒu zàijù ma?"),
-        line("B", "沒有。", "No.", "Méiyǒu."),
+        line("A", "你好，要喝什麼？", "Hi, what would you like to drink?", "Nǐ hǎo, yào hē shénme?", "you / good / want / drink / what"),
+        line("B", "一杯珍珠奶茶。", "One bubble milk tea.", "Yì bēi zhēnzhū nǎichá.", "one / cup / pearl / milk-tea"),
+        line("A", "甜度冰塊呢？", "Sweetness and ice?", "Tiándù bīngkuài ne?", "sweetness / ice / and-about"),
+        line("B", "半糖少冰。", "Half sugar, light ice.", "Bàn táng shǎo bīng.", "half / sugar / less / ice"),
+        line("A", "內用還是外帶？", "For here or to go?", "Nèiyòng háishì wàidài?", "inside-use / or / outside-take"),
+        line("B", "外帶。", "To go.", "Wàidài.", "outside / take"),
+        line("A", "有載具嗎？", "Do you have a carrier barcode?", "Yǒu zàijù ma?", "have / carrier / question-particle"),
+        line("B", "沒有。", "No.", "Méiyǒu.", "not-have"),
       ],
       question: {
         prompt: "How did you order it?",
@@ -79,13 +80,13 @@ export const TALKS = {
       scene: "You get in a taxi in Taipei.",
       people: ["Driver", "You"],
       lines: [
-        line("A", "去哪裡？", "Where to?", "Qù nǎlǐ?"),
-        line("B", "臺北車站。", "Taipei Main Station.", "Táiběi chēzhàn."),
-        line("A", "好，大概二十分鐘。", "OK, about twenty minutes.", "Hǎo, dàgài èrshí fēnzhōng."),
-        line("B", "這邊就好。", "Here is fine.", "Zhèbiān jiù hǎo."),
-        line("A", "一百八十五。", "One eighty-five.", "Yì bǎi bāshíwǔ."),
-        line("B", "可以刷悠遊卡嗎？", "Can I use an EasyCard?", "Kěyǐ shuā Yōuyóu kǎ ma?"),
-        line("A", "可以。", "Sure.", "Kěyǐ."),
+        line("A", "去哪裡？", "Where to?", "Qù nǎlǐ?", "go / where"),
+        line("B", "臺北車站。", "Taipei Main Station.", "Táiběi chēzhàn.", "Taipei / station"),
+        line("A", "好，大概二十分鐘。", "OK, about twenty minutes.", "Hǎo, dàgài èrshí fēnzhōng.", "good / about / two / ten / minute"),
+        line("B", "這邊就好。", "Here is fine.", "Zhèbiān jiù hǎo.", "this-side / just / fine"),
+        line("A", "一百八十五。", "One eighty-five.", "Yì bǎi bāshíwǔ.", "one / hundred / eight / ten / five"),
+        line("B", "可以刷悠遊卡嗎？", "Can I use an EasyCard?", "Kěyǐ shuā Yōuyóu kǎ ma?", "can / swipe / EasyCard / question-particle"),
+        line("A", "可以。", "Sure.", "Kěyǐ.", "can"),
       ],
       question: {
         prompt: "How do you pay?",

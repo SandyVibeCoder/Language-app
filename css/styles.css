@@ -482,6 +482,7 @@ button.say.feedback-line::after {
 }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .done { display: flex; flex-direction: column; justify-content: center; }
+.main.lesson.done { justify-content: flex-start; padding-top: 4px; }
 .reward { margin: 0 0 14px; }
 .reward img {
   display: block;
@@ -496,6 +497,26 @@ button.say.feedback-line::after {
 }
 .dock .reward { margin: 0 0 8px; }
 .dock .reward img { max-height: 28vh; }
+.main.lesson.done .reward img { max-height: 38vh; }
+.literal {
+  margin: 2px 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.feedback .literal { margin: 4px 0 0; }
+.match-cell .literal { display: block; margin: 2px 0 0; font-size: 12px; font-weight: 500; line-height: 1.3; }
+.talk-literal {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
 .celebrate { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .check.lg { width: 72px; height: 72px; color: var(--accent); }
 .done-lines { margin: 12px 0 0; padding: 0; list-style: none; font-size: 20px; }
@@ -573,14 +594,6 @@ button.say.feedback-line::after {
 .summary-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 8px; }
 .summary-stats .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 6px; text-align: center; }
 .summary-stats .stat strong { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-.to-practice { margin-top: 14px; }
-.to-practice h3 { margin: 0; font-size: 18px; }
-.to-practice .fine { text-align: left; margin: 2px 0 8px; }
-.to-practice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.to-practice li { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
-.to-practice .roman { font-size: 20px; text-align: left; }
-.to-practice li span { color: var(--muted); font-size: 15px; }
-
 /* Spaced review */
 .review-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin: 0 0 14px; padding: 14px 16px; border: 2px solid var(--accent); border-radius: 18px; background: var(--soft); color: var(--ink); text-align: left; }
 .review-card strong { font-size: 18px; color: var(--accent); }

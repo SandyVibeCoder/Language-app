@@ -191,6 +191,11 @@ function scriptLine(course, phrase, say) {
   return hearable(course, say || phrase.script, "script", inner);
 }
 
+function literalHtml(lit) {
+  if (!lit) return "";
+  return `<p class="literal">${esc(lit)}</p>`;
+}
+
 // ---------- Shared audio context: tone shapes and sound effects ----------
 function audioCtx() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -651,7 +656,8 @@ function grade(ok, opts = {}) {
   const step = currentStep();
   const course = currentCourse();
   const say = feedbackSpeech(course, step);
-  session.feedback = { ok, line: answerLine(course, step), say, note: opts.note || "" };
+  const phrase = step?.phraseId ? findPhrase(course, step.phraseId) : null;
+  session.feedback = { ok, line: answerLine(course, step), say, note: opts.note || "", lit: phrase?.lit || "" };
   noteAnswer(ok);
   if (step.phraseId) {
     let next = ok ? easeMiss(state, session.courseId, step.phraseId) : recordMiss(state, session.courseId, step.phraseId);
@@ -1723,6 +1729,7 @@ function renderTalk(course) {
             <span class="who">${esc(who)}</span>
             ${words}
             <span class="talk-en">${esc(entry.en)}</span>
+            ${entry.lit ? `<span class="talk-literal">${esc(entry.lit)}</span>` : ""}
           </button>
         </li>`;
     })
@@ -2110,8 +2117,9 @@ function feedbackBlock() {
     ? hearable(currentCourse(), session.feedback.say, "feedback-line", esc(session.feedback.line))
     : `<p>${esc(session.feedback.line)}</p>`;
   const note = session.feedback.note ? `<p class="feedback-note">${esc(session.feedback.note)}</p>` : "";
+  const lit = literalHtml(session.feedback.lit);
   const combo = ok && session.combo >= 3 ? `<span class="combo">${session.combo} in a row</span>` : "";
-  return `<div class="feedback ${ok ? "ok" : "bad"}" role="status"><strong>${ok ? "Nice." : "Not quite."}${combo}</strong>${line}${note}</div>`;
+  return `<div class="feedback ${ok ? "ok" : "bad"}" role="status"><strong>${ok ? "Nice." : "Not quite."}${combo}</strong>${line}${lit}${note}</div>`;
 }
 
 function renderQuestion(course) {
@@ -2204,9 +2212,11 @@ function renderChoice(course, step, note) {
       ? `<p class="script" lang="en">${esc(step.promptScript)}</p>`
       : hearable(course, targetPrompt || step.promptScript, "script", esc(step.promptScript))
     : "";
+  const gloss = step.direction === "toRoman" ? literalHtml(phrase?.lit) : "";
   return `
     <p class="prompt-label">${esc(step.promptLabel || "")}</p>
     ${prompt}
+    ${gloss}
     ${guide}
     ${note && session.unitId === "sounds" ? `<p class="hint">${esc(note)}</p>` : ""}
     ${step.speak ? `<button type="button" class="secondary slim" data-action="play">${esc(step.speak.label || "Hear it")}</button>` : ""}
@@ -2248,6 +2258,7 @@ function renderSpeak(course, step) {
     ${hearable(course, say, "prompt roman", esc(phrase.roman))}
     ${scriptLine(course, phrase, say)}
     <p class="hint">${esc(phrase.en)}</p>
+    ${literalHtml(phrase.lit)}
     ${session.feedback ? "" : `
       <button type="button" class="mic ${listening ? "is-on" : ""}" data-action="mic" aria-label="${listening ? "Stop listening" : "Tap to speak"}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -2279,6 +2290,7 @@ function renderTiles(course, step) {
   return `
     <p class="prompt-label">${esc(step.promptLabel)} · <strong class="tile-need">${count}</strong></p>
     <p class="prompt">${esc(step.prompt)}</p>
+    ${literalHtml(phrase?.lit)}
     <div class="tile-answer" aria-label="${placed} of ${count} placed">${chosen}${slots}</div>
     <p class="hint tile-count">${placed} of ${count}</p>
     <div class="tile-bank">${bank}</div>
@@ -2307,7 +2319,7 @@ function matchColumns(course, step) {
       script: scriptLang(course) === "en" ? "" : pair.script,
       say: phrase ? speakText(phrase) : pair.roman,
     });
-    right.push({ side: "en", id: pair.id, text: pair.en });
+    right.push({ side: "en", id: pair.id, text: pair.en, lit: phrase?.lit || "" });
   });
   session.matchCols = { left: shuffleItems(left), right: shuffleItems(right) };
   session.matchOrderFor = session.index;
@@ -2320,8 +2332,9 @@ function matchCell(item) {
   const bad = session.badPair && session.badPair.includes(item.id);
   const cls = `match-cell${item.say ? " say" : ""}${gone ? " is-gone" : ""}${selected ? " is-on" : ""}${bad ? " is-wrong" : ""}`;
   const script = item.script ? `<small class="script">${esc(item.script)}</small>` : "";
+  const lit = item.lit ? `<small class="literal">${esc(item.lit)}</small>` : "";
   const say = item.say ? ` data-say="${esc(item.say)}"` : "";
-  return `<button type="button" class="${cls}" data-action="pair" data-pair="${item.side}:${esc(item.id)}"${say}${gone ? " disabled" : ""}><span>${esc(item.text)}</span>${script}</button>`;
+  return `<button type="button" class="${cls}" data-action="pair" data-pair="${item.side}:${esc(item.id)}"${say}${gone ? " disabled" : ""}><span>${esc(item.text)}</span>${script}${lit}</button>`;
 }
 
 function renderMatch(course, step) {
@@ -2340,25 +2353,14 @@ function clock(seconds) {
   return `${m}:${sec}`;
 }
 
-function summaryBlock(course, summary) {
+function summaryBlock(summary) {
   if (!summary) return "";
-  const stats = `
+  return `
     <section class="summary-stats" aria-label="How it went">
       <div class="stat"><strong>${summary.accuracy}%</strong><span>accuracy</span></div>
       <div class="stat"><strong>${clock(summary.seconds)}</strong><span>time</span></div>
       <div class="stat"><strong>${summary.bestCombo}</strong><span>best run</span></div>
     </section>`;
-  const missed = (summary.missed || [])
-    .map((id) => findPhrase(course, id))
-    .filter(Boolean)
-    .map(
-      (phrase) => `<li>${hearable(course, speakText(phrase), "roman", esc(phrase.roman))}<span>${esc(phrase.en)}</span></li>`,
-    )
-    .join("");
-  const practice = missed
-    ? `<section class="to-practice"><h3>To practice</h3><p class="fine">These come back in your next lessons and reviews. Tap one to hear it.</p><ul>${missed}</ul></section>`
-    : "";
-  return stats + practice;
 }
 
 function renderDone(course) {
@@ -2416,7 +2418,7 @@ function renderDone(course) {
       ${poster}
       <div class="celebrate">${checkSvg(true)}<h2>${esc(lines[0])}</h2></div>
       <ul class="done-lines">${lines.slice(1).map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
-      ${summaryBlock(course, summary)}
+      ${summaryBlock(summary)}
     </main>
     <footer class="dock">
       <button type="button" class="primary" data-action="done-next">${esc(primary)}</button>
