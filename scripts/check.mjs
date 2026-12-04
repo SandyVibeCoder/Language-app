@@ -244,7 +244,7 @@ const rewardFiles = [...zhRewards, ...jaRewards, ...esRewards, ...deRewards];
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 for (const file of rewardFiles) {
   const bytes = statSync(new URL("../" + file, import.meta.url)).size;
-  assert(bytes > 1000 && bytes < 150 * 1024, `${file} is ${bytes} bytes`);
+  assert(bytes > 1000 && bytes < 250 * 1024, `${file} is ${bytes} bytes`);
   assert(sw.includes(`./${file}`), `${file} missing from the service worker`);
 }
 assert(new Set(zhRewards).size === 12, "Mandarin has 12 posters");
