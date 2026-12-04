@@ -120,9 +120,11 @@ for (const course of COURSES) {
         assert(!/[ǎěǐǒǔāēīōū]/u.test(phrase.roman), `pinyin-style mark in es ${phrase.id}: ${phrase.roman}`);
         assert(/^[A-Za-z ,'…-]+$/.test(phrase.script), `guide should be plain letters ${phrase.id}: ${phrase.script}`);
         assert(phrase.speak && !/[¿¡?!…]/.test(phrase.speak), `es speech text ${phrase.id}`);
-      } else {
+      } else if (course.id === "ja") {
         assert(!japaneseBanned.test(phrase.roman), `pinyin-style mark in ja ${phrase.id}: ${phrase.roman}`);
         assert(!/[一-龯]/.test(phrase.roman), `han in ja roman ${phrase.id}`);
+        assert(phrase.lit && phrase.lit.split(" / ").every((part) => part.trim()), `Japanese gloss ${phrase.id}`);
+        assert(!/[\u3400-\u9fff]/.test(phrase.lit), `Japanese gloss should be English ${phrase.id}`);
       }
     }
 
@@ -586,7 +588,11 @@ for (const course of COURSES) {
       }
     }
     if (course.id === "ja") {
-      for (const l of talk.lines) assert(!japaneseBanned.test(l.roman), `${talk.id} romaji uses macrons only`);
+      for (const l of talk.lines) {
+        assert(!japaneseBanned.test(l.roman), `${talk.id} romaji uses macrons only`);
+        assert(l.lit && l.lit.split(" / ").every((part) => part.trim()), `${talk.id} gloss: ${l.text}`);
+        assert(!/[\u3400-\u9fff]/.test(l.lit), `${talk.id} gloss should be English`);
+      }
     }
   }
 }
